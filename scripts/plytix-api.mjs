@@ -3,18 +3,13 @@
  * Standalone Plytix REST fallback for Codex. Node 22+.
  * Usage: node --env-file=.env scripts/plytix-api.mjs GET /api/v1/attributes/product/ID
  *        node --env-file=.env scripts/plytix-api.mjs POST /api/v1/products/search '{"filters":[],"pagination":{"page":1,"page_size":25}}'
- * Writes require PLYTIX_DIRECT_API_WRITES=true and --confirm-write, in addition to user approval.
+ * API permissions are controlled by Plytix credentials; follow Codex user-approval instructions.
  */
-const [methodRaw, path, bodyRaw, ...flags] = process.argv.slice(2);
+const [methodRaw, path, bodyRaw] = process.argv.slice(2);
 const method = (methodRaw || '').toUpperCase();
-const writes = new Set(['POST','PATCH','PUT','DELETE']);
-const isWrite = ['PATCH','PUT','DELETE'].includes(method) || (method === 'POST' && !/\/(search|filters)(\/|$)/.test(path || ''));
 const allowed = new Set(['GET','POST','PATCH','PUT','DELETE']);
 if (!allowed.has(method) || !path?.startsWith('/api/v1/') || path.includes('..') || path.includes('?') || path.includes('#') || !/^\/api\/v1\/[A-Za-z0-9_/-]+$/.test(path)) {
-  console.error('Usage: METHOD /api/v1/resource/path [JSON_BODY] [--confirm-write]'); process.exit(2);
-}
-if (isWrite && (process.env.PLYTIX_DIRECT_API_WRITES !== 'true' || !flags.includes('--confirm-write'))) {
-  console.error('Write blocked: requires PLYTIX_DIRECT_API_WRITES=true and --confirm-write after explicit user approval.'); process.exit(2);
+  console.error('Usage: METHOD /api/v1/resource/path [JSON_BODY]'); process.exit(2);
 }
 const key = process.env.PLYTIX_API_KEY, password = process.env.PLYTIX_API_PASSWORD;
 if (!key || !password) { console.error('Missing PLYTIX_API_KEY or PLYTIX_API_PASSWORD in environment.'); process.exit(2); }
