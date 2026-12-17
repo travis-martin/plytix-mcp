@@ -18,6 +18,8 @@ Otherwise, use the following order for Plytix catalog tasks.
 2. For an unsupported operation, consult the current documented Plytix REST API and use it directly only when suitable credentials, permissions, and execution access are available.
 3. Use browser/computer automation only when neither MCP tools nor the documented API can perform the task safely.
 
+For direct requests, use [the standalone client](docs/direct-api-fallback.md) with its dedicated `PLYTIX_DIRECT_API_KEY` and `PLYTIX_DIRECT_API_PASSWORD`. Run `node scripts/plytix-api.mjs --check` to check configuration offline. If either value is missing, stop and ask the user to configure the direct pair locally. Never substitute the MCP server credentials.
+
 This preference order never overrides security controls, tool allowlists, required approvals, or a denied operation. Never route around a blocked write using a different access path.
 
 For authorized modifications:
