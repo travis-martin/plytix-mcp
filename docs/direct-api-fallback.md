@@ -18,7 +18,7 @@ The CLI authenticates with Plytix and uses a short-lived bearer token for the re
 
 ## Writes
 
-Writes are disabled by default. For an **individually approved** write, enable `PLYTIX_DIRECT_API_WRITES=true` in the private environment and add `--confirm-write` to the command. The CLI gate is a safety check, **not** a substitute for the user's authorization, and cannot enforce the MCP server's tool-specific policies. Never use it to work around a denied or blocked MCP operation.
+The direct API client has no additional read/write allowlist or confirmation flag. Plytix determines what the configured credentials can access. Codex must still follow user authorization, applicable host approvals, and project guidance. Never use this fallback to evade an explicitly denied or blocked operation.
 
 Before any write, inspect the current resource, preserve unrelated fields, assess cascading effects, and read back to verify. Some list endpoints replace entire collections. For sensitive operations (including price changes), use the custom approved workflow instead.
 
