@@ -1,6 +1,6 @@
 # Direct Plytix REST fallback for Codex
 
-The repository already contains a full MCP API client in `src/client.ts`. This small, standalone CLI is intended **only** for documented operations not exposed by an authorized MCP tool. It is not a way to bypass MCP write restrictions.
+Use the MCP server and its API client (`src/client.ts`) by default. For documented REST operations, use this standalone CLI first when the user explicitly requests the direct API. Otherwise, use it only for operations MCP does not support. Follow the [operation workflow](../AGENTS.md#codex-plytix-operation-workflow) in either case. Never use the CLI to bypass write restrictions.
 
 ## Credentials (local only)
 

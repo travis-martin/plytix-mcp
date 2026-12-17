@@ -11,7 +11,9 @@
 
 ## Codex Plytix operation workflow
 
-When performing Plytix catalog tasks for a user, prefer these access paths:
+If the user explicitly requests the direct Plytix API, use the documented REST API first for that task, even when MCP supports the operation. Check that the required credentials, permissions, and execution access are available. All approval and verification requirements still apply.
+
+Otherwise, use the following order for Plytix catalog tasks.
 1. Use this custom MCP server for operations it supports and is authorized to perform.
 2. For an unsupported operation, consult the current documented Plytix REST API and use it directly only when suitable credentials, permissions, and execution access are available.
 3. Use browser/computer automation only when neither MCP tools nor the documented API can perform the task safely.
