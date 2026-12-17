@@ -8,3 +8,21 @@
 - Keep secrets out of source, logs, test output and error messages.
 - Run npm run typecheck, npm run build and npm test before committing code changes.
 - Keep one shared implementation for stdio and HTTP tool behavior.
+
+## Codex Plytix operation workflow
+
+When performing Plytix catalog tasks for a user, prefer these access paths:
+1. Use this custom MCP server for operations it supports and is authorized to perform.
+2. For an unsupported operation, consult the current documented Plytix REST API and use it directly only when suitable credentials, permissions, and execution access are available.
+3. Use browser/computer automation only when neither MCP tools nor the documented API can perform the task safely.
+
+This preference order never overrides security controls, tool allowlists, required approvals, or a denied operation. Never route around a blocked write using a different access path.
+
+For authorized modifications:
+- Read the affected resource and retain the relevant original values in working context before editing; do not routinely create persistent snapshots.
+- Change only requested fields and preserve unrelated settings. For collection-replacement endpoints, fetch the complete current collection and include every entry intended to remain.
+- Re-read and verify the result, including unchanged fields that could have been affected.
+- If verification fails, report the discrepancy; attempt restoration only if safe, supported, and authorized, and only after checking for concurrent changes. Do not promise guaranteed rollback.
+- For destructive, broad, or potentially cascading operations, identify affected records and obtain explicit approval before proceeding. Do not assume attribute option replacement preserves existing product assignments without verification.
+
+When the custom MCP server lacks a reusable capability, finish the authorized task through the appropriate fallback first, then briefly suggest adding a dedicated tool. Do not automatically implement the suggestion, repeatedly propose declined improvements, or interrupt for one-off operations.
