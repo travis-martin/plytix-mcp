@@ -5,6 +5,20 @@ publishes the image only. Follow the [release checks](docs/continuous-deployment
 for manual deployment and remote plugin verification. The optional
 [standalone REST client](docs/direct-api-fallback.md) uses separate credentials.
 
+## Standalone official MCP price review
+
+The [price review skill](skills/plytix-price-review/SKILL.md) uses the official
+Plytix connector for reads and a local HTML table for decisions. It can run
+alongside Studio. It has no posting command, local service or credential setup.
+With Node 22 or 24, run `npm ci`, `npm run build` and `npm run price-review:test`.
+Copy the generated `build/plytix-price-review` folder into your Codex skills
+directory. The generated folder includes the calculator and validation code.
+Keep your [private pricing export](docs/portable-knowledge.md) outside that
+folder and Git. Pass its JSON file via `--knowledge` or place the verified
+file at `~/.codex/plytix-price-review/organization-knowledge.json`.
+Refresh the copy when guidance changes. Existing reviews keep their original
+evidence. Rebuild from fresh reads before considering any later change.
+
 ## Catalog plugin and reviewed pricing
 
 The plugin adds catalog exploration, product inspection, a dictionary view and

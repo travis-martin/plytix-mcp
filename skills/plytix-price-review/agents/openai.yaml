@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plytix Price Review"
+  short_description: "Review supplier costs with the official Plytix MCP"
+  default_prompt: "Use $plytix-price-review to compare my supplier list with official Plytix records and build a private, read-only price review."
