@@ -1,82 +1,119 @@
-# Continuous deployment
+# Publishing and deploying a release
 
-The approved keyless GitHub connection and publish-only repository variables are
-configured. The workflow is part of the reviewed branch changes; promotion to main
-triggers publication. Automatic deployment remains off, and no Cloud Run service
-exists. Secret values remain owner-entered. The local upload is deferred because
-CI can publish the initial image without duplicate upload work.
+Only a tested commit on `main` is eligible for production. Keep automatic
+deployment disabled. The [stable workflow](../.github/workflows/cloud-run.yml)
+has no service update step, even if someone changes the old deployment flag.
+A successful publication means the image is in the registry. Report the live
+revision and installed client separately.
 
-Both choices build Docker images into Artifact Registry. Connecting a source
-repository automates that process; it does not replace the container registry.
+## Prepare the source
 
-| Option | Setup / ongoing behavior | Additional infrastructure and access |
-| --- | --- | --- |
-| Cloud Run connected repository | Console integration; pushes to a selected branch build/deploy through Cloud Build. Tests must be added to the build; it does not automatically wait for GitHub CI. | Cloud Build API, GitHub app/repository connection, build trigger, build identity/roles and build logs. Developer Connect is another supported connection option with its own API/permissions. |
-| GitHub Actions with OIDC (recommended here) | Extend existing CI: tested stable-branch pushes build, smoke test, publish and eventually update only the deployed image. Runs independently of the Desktop connection. | Dedicated workload identity pool/provider and keyless CI account; narrowly scoped registry, runtime actAs and existing-service update permissions. No Cloud Build or Google GitHub app connection. |
+1. Integrate development work into `main`, preserving intervening fixes and
+   [change records](change-history.md). Update the package, both lockfile
+   versions, plugin manifest and changelog together. The server and workspace
+   use the package version.
+2. Run the checks below in a clean build environment with Node 22 or 24 and
+   PowerShell 7. Tests use fixtures. Keep credentials, private packages and
+   deployment records outside source control.
 
-For this public repository, standard GitHub-hosted runner minutes are free under
-GitHub's published policy. No larger runners, GitHub Packages or uploaded build
-artifacts are proposed. Registry storage/secret/Cloud Run charges still apply.
-Cloud Build's published e2-standard-2 rate is $0.006/minute before its shared
-2,500-minute promotional monthly allowance: 100 five-minute builds would be $3
-before that allowance, plus image storage and runtime. Recheck current billing
-policies before activation; no guaranteed free claim is made.
+```powershell
+npm ci --ignore-scripts
+npm run version:check
+node --test scripts/change-record.test.mjs scripts/release-version.test.mjs scripts/release-source.test.mjs
+./scripts/deploy-release.test.ps1
+npm run test:all
+npm run plugin:build
+npm run plugin:check
+npm run plugin:test
+npm audit --omit=dev --audit-level=high
+```
 
-## Recommended branch and release flow
+3. Commit with the required trailers, run `npm run history:check`, then push
+   the reviewed commit to `main`. Wait for CI and both validation jobs. With
+   publication enabled, the workflow checks the current remote tip, smoke tests
+   the container, and publishes the commit-tagged image. Save the commit and
+   SHA-256 digest from the successful publication step. Never select an image
+   by date, a mutable tag alone or a local Docker image ID.
 
-Use `develop/cloud-run` for development and `main` as the stable release branch.
-Merge the reviewed implementation and workflow only after separate Git approval;
-current main still contains the earlier implementation. The draft does not deploy
-development branches, pull requests, or pull_request_target events.
+## Tag and publish
 
-The [workflow](../.github/workflows/cloud-run.yml) runs
-Node 22/24 typecheck, build, tests and production advisory checks. Publication
-then builds and fixture-smokes the container before cloud authentication, uploads
-it under its Git commit SHA and resolves the registry digest. Automatic updates
-use `gcloud run services update --image` on an existing service, preserving its
-runtime identity, secret reference, read-only policy, IAM and resource limits.
-The initial private deployment still requires its own final reviewed approval.
+Use the released version from the package. Run each step only after the last
+one succeeds. Do not move or reuse a published tag.
 
-All third-party action refs are pinned to official tag commit IDs verified on
-2026-10-15. Publishing is approved and enabled; `MCP_AUTO_DEPLOY_ENABLED` is false.
-The first main-branch push publishes only. Verify its digest and the owner-uploaded
-secret version before final initial-service approval and before enabling ongoing
-image-only updates. The update command cannot create a missing service, and CI
-has no service-creation permission. Future security/resource changes remain reviewed.
+```powershell
+$tag = 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version
+node scripts/check-release-source.mjs --publish
+git tag -a $tag -m "Release Plytix Studio $tag"
+git push origin "refs/tags/$tag"
+node scripts/check-release-source.mjs --tag $tag
+```
 
-Repository variables (metadata only): `GCP_PROJECT_ID`, `GCP_REGION`,
-`MCP_IMAGE_REPOSITORY`, `MCP_SERVICE`, `MCP_WIF_PROVIDER`,
-`MCP_CI_SERVICE_ACCOUNT`, and the two enable flags. No Plytix/application token or
-downloadable service-account key belongs in GitHub. The workflow never reads a
-Secret Manager payload. Deploying code as the runtime identity nevertheless gives
-trusted release code the runtime's secret access; main/workflow write access must
-be treated as production access.
+Wait for tag CI, then publish the GitHub release against that existing tag.
+Include the tested portable archive and checksum. Never distribute the private
+remote profile. The tag check compares the peeled remote tag, current remote
+main, checkout, package, lockfile and plugin. If main has moved, stop and
+reconcile the release before proceeding.
 
-## Approved CI permissions
+## Manual service update
 
-The dedicated keyless CI identity is separate from the runtime identity. OIDC
-admission is restricted by verified numeric repository/owner IDs, `refs/heads/main`,
-push events and the exact workflow reference. Only that principal set receives
-Workload Identity User on the CI account. The CI account receives:
+Use the approved operator account, existing service and registry. Compare the
+candidate digest against the successful main workflow. Review the current
+service, traffic, identity, access, secret references, storage and limits.
+Do not read secret payloads or add grants. The following example uses operator
+variables and previews the exact change without writing anything.
 
-- Artifact Registry Writer on the selected repository only.
-- Service Account User on the dedicated runtime account only.
-- Cloud Run Developer on the approved existing service only, after it exists;
-  this binding is deferred while the service does not exist.
+```powershell
+$release = @{
+  Tag = $tag
+  Digest = $publishedDigest
+  Project = $projectId
+  Region = $region
+  Repository = $registryRepository
+  Service = $existingService
+  Account = $operatorAccount
+}
+./scripts/deploy-release.ps1 @release
+```
 
-No Owner, Editor, Run Admin, IAM-policy-management, Token Creator or direct Secret
-Accessor grant is assigned to CI. Required missing WIF APIs were enabled under the
-same approval. The private `.local/cicd-approval.md` contains exact operator resource
-names, verified IDs, trust condition and remaining actions.
-GitHub main-branch protection requiring PRs and existing CI checks is recommended;
-changing repository rules is separate from the approved preparation.
+Obtain exact action-time approval for the service, previous revision and
+proposed immutable image. Only then run the following command with the reviewed
+previous revision. It rechecks the source, tag, digest and service, requests an
+image-only update, then compares the runtime configuration, IAM bindings,
+ready revision and traffic. It refuses to run in CI.
 
-See the [owner finish checklist](owner-checklist.md) for private token entry,
-stable-branch promotion, final deployment approval and client authorization.
+```powershell
+./scripts/deploy-release.ps1 @release -ExpectedRevision $reviewedRevision -Apply
+```
 
-Sources: [Cloud Run repository integration](https://docs.cloud.google.com/run/docs/continuous-deployment),
-[Google deployment-pipeline federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines),
-[official authentication action](https://github.com/google-github-actions/auth),
-[Cloud Run deployment permissions](https://docs.cloud.google.com/run/docs/deploying),
-[GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
-[Cloud Build pricing](https://cloud.google.com/build/pricing).
+If a command fails or times out, inspect the actual service before any retry.
+Retain the last verified compatible digest and profile. A rollback needs its own
+approval and a compatibility review for pricing data. Never reset the branch,
+move a tag, overwrite pricing history or change credentials to recover a release.
+
+## Verify the installed client
+
+Prepare the [remote profile](plugin.md#private-remote-codex-profile) from the
+same build and existing private connection. Compare its transport, endpoint,
+helper and timeouts to the previously installed profile before switching.
+Install via the existing marketplace. For a pinned Windows machine connection,
+run the following from the checked-out release.
+
+```powershell
+node scripts/verify-remote-release.mjs --connection-file $privateConnection --plugin-root $installedProfile
+```
+
+Check the selected plugin, cached package, skills, live handshake, discovered
+tools and actual write allowlist against the previous release. Preserve the
+original approval mode and storage scope. No catalog write is needed. Keep a
+private release record with the commit, tag, package checksum, workflow run,
+image digest, service revision, profile version and verification outcome.
+
+## Publication configuration
+
+Keep `MCP_AUTO_DEPLOY_ENABLED=false` and use `MCP_PUBLISH_ENABLED` to control
+publication. The build uses `GCP_PROJECT_ID`, `GCP_REGION`,
+`MCP_IMAGE_REPOSITORY`, `MCP_WIF_PROVIDER` and `MCP_CI_SERVICE_ACCOUNT`.
+Keep federation limited to the exact repository, workflow and main push
+event. CI only needs registry publication access. No service-update role,
+application credentials or secret values are required by this workflow.
+Branch protection, IAM and infrastructure changes require separate review.

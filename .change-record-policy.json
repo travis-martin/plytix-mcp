@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "name": "Plytix Change Record Standard",
+  "baseline_commit": "0c5e689d89f45fe31702845fb1e1ea6cac7c1230",
+  "legacy_commit_exceptions": [
+    "4700a94ecce1d587ad5bdc06d7fdbf8fc3ce4515",
+    "f6503b81761f5a27d6489407895cee67722b52b0",
+    "4bed625df3f2534c37298c83850678f8ea8b3e8f",
+    "b69228fa2ea5bc079ce2e72ba32291a3bcb095c0",
+    "b93ff3e0ca7ba2d72bedfac61aea0804cd889938",
+    "7ee318017bba4ba434ca5671a58a3a249689bf09",
+    "5d9f468d542f5a25056bb6b08e54fe2fe8812ace"
+  ],
+  "subject_types": ["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "test"],
+  "required_trailers": ["Change-Id", "Reason", "Sources", "Validation", "Rollback"]
+}

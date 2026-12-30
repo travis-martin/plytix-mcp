@@ -1,5 +1,8 @@
 # Owner finish checklist
 
+Historical initial setup only. Use [the release procedure](continuous-deployment.md)
+for an existing service. Automatic deployment stays disabled.
+
 Status checked 2026-10-16. Exact private resource links and account metadata are in
 the ignored `.local/owner-checklist.md`; no credential values belong in this repo.
 

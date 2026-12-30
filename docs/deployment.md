@@ -10,16 +10,14 @@ stateless deployment plan; [private remote pricing](remote-pricing.md) describes
 the implemented opt-in session/GCS configuration.
 
 For the dated operator snapshot, see [project handoff](project-handoff.md) and
-[current approval bundle](cloud-approval.md). The 2026-10-15 checks verified the
+[initial approval bundle](cloud-approval.md). The 2026-10-15 checks verified the
 refreshed work login, existing project, approved billing linkage and prepared
-resources. Owner secret entry, stable-branch promotion and final deployment remain.
+resources. Owner secret entry, stable-branch promotion and deployment were pending then.
 The account-independent deployment guidance below still requires fresh metadata
 and exact action-time approvals.
 
-See [continuous deployment](continuous-deployment.md) for tested stable-branch
-updates. Approved keyless CI trust and publish-only settings are configured.
-That preparation deferred the local image upload to the pipeline.
-The [owner finish checklist](owner-checklist.md) records the remaining steps.
+Use [the release procedure](continuous-deployment.md) for current updates.
+The [original owner checklist](owner-checklist.md) documents initial setup.
 
 ## Resolve identity first
 
@@ -139,6 +137,11 @@ final generated service hostname and configure it exactly. A TCP listener probe
 can be used during a private initial revision before the external hostname is known.
 
 ## Clients
+
+Windows desktop clients can use a dedicated service account with a non-exportable
+TPM key, following [machine authentication](machine-authentication.md). This changes
+the caller identity and requires reviewed credential/IAM setup, without redeploying
+the service or changing its runtime identity.
 
 Local stdio is the first supported route. For a private Cloud Run service,
 `gcloud run services proxy SERVICE --project PROJECT --region REGION` can provide

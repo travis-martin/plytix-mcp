@@ -13,6 +13,81 @@ automatically confirms a learned business rule.
 
 ## Workflow
 
+### Read-only owner audit
+
+Use `pricing_audit` when the task is to compare supplier-sheet costs without
+changing products or persisting knowledge. Supply the original source identity,
+hash, extracted rows/references, calculations and explicit product/family owner
+mappings. The tool always uses proposal-only learning. It returns current values,
+calculated complete-item costs, source references, calculation traces and
+matched/difference/protected/blocked states, without creating an import, plan, review,
+dictionary entry or executable approval.
+
+The request accepts `source_name`, `source_sha256`, `sku_column`, optional
+`source_context`, source `rows: [{source_ref, values}]`, calculation `rules`, and
+`mappings: [{row_index, product_id, family_id, rule_id}]`. Limits are 100 rows,
+100 mappings and 10 rules per call. Each mapping names its intended rule rather
+than relying on overlapping automatic category selection. The result identifies
+`kind: "pricing_audit"`, `persisted: false`, `executable: false` and an
+`audit_digest` for evidence; that digest is not a price approval token.
+
+Ownership is determined from each family's live attribute level and the owner's
+actual ancestry. Audit the owner once. Current dimensions, currency/unit basis,
+identity associations and applicable rule conditions still matter. A source
+unit price is not a full-sheet amount until the reviewed dimensional calculation
+has been performed. Per-item quotes can validate size without multiplying by it.
+
+The audit does not fetch inheriting descendants or validate a proposed write's
+descendant effects. Large/deep hierarchies can therefore be checked at owner
+level without pretending the current execution bounds were satisfied. A result
+cannot be passed to apply. When a difference is approved for correction, use a
+fresh ordinary import/plan and retain every protection, descendant/override and
+exact-approval requirement below. No differences means no product writes are
+needed.
+
+Source rates accept up to 18 fractional digits, preserving spreadsheet precision
+until final full-item rounding. Mutation amounts and adjustment operands retain
+their existing six-place limit. Store the original cached and displayed values
+separately in extraction evidence; choose the precision policy explicitly. Do
+not round a displayed rate prematurely or execute source formulas to obtain it.
+
+For workflows that need persistent private imports/plans/reviews but no automatic
+knowledge learning, use `learning_mode: "proposal_only"` on the existing draft
+tools instead. This is distinct from the audit's zero-persistence contract.
+The [knowledge maintenance guide](knowledge-maintenance.md) describes source
+interpretation and the [history standard](change-history.md) describes subsequent
+authorized knowledge saves.
+
+### Open the editable review
+
+Review creation, reading, preparation and refresh advertise the shared MCP App,
+so compatible hosts open the saved review directly. Catalog Workspace also has
+a thread entrypoint alongside its global navigation entrypoint. The table keeps
+per-line and batch selections, rejections, revisions, instructions and execution
+statuses. Completed lines are locked and no longer count as awaiting approval.
+
+When the chat does not expose the native app, an operator checkout can host the
+same deployed UI in a local browser panel after `npm run build`:
+
+```powershell
+node scripts/review-panel.mjs --url https://EXISTING-SERVICE/mcp --review REVIEW-UUID --env-file C:/ABSOLUTE/PATH/.env --account EXISTING-ACCOUNT --gcloud C:/ABSOLUTE/PATH/gcloud.cmd
+```
+
+For an approved [Windows TPM identity](machine-authentication.md), replace
+`--account` and `--gcloud` with `--machine-config C:/PRIVATE/machine.json`.
+
+Open the printed loopback URL in the chat's browser side panel. Credentials stay
+in the local helper process. The panel permits only the named review's read,
+refresh, draft-update and preparation tools; it cannot apply prices, save rules,
+change permissions or access another review. Draft edits save to the remote
+review. Its approval/instruction controls produce a request to copy into chat
+when a native conversation bridge is unavailable. Copying a request is never
+approval. Stop the launcher to close access. The panel refreshes rejected
+authentication once when its helper returns new headers; machine mode can renew
+tokens without signing in. Developer mode still requires a valid Google session.
+
+### Prepare and approve
+
 1. Read `pricing_guidance_get` before every pricing job, then read the uploaded
    document with the host's document/spreadsheet reader. Preserve
    file name, original SHA-256, page/sheet/row references, currency, units, dates,
@@ -39,8 +114,12 @@ automatically confirms a learned business rule.
    list to propose or confirm rules. This is separately allowlisted and requires
    exact host approval. Existing rules are not removed implicitly. No brand,
    supplier, conversion, margin, tax or discount default is supplied.
-5. Call `pricing_plan` with `import_id`, confirmed `rule_ids`, and explicit
+5. Call `pricing_plan` with `import_id`, confirmed `rule_ids` or private
+   `batch_rules`, and explicit
    `mappings: [{row_index, product_id, family_id}]` (zero-based row indexes).
+   One-run `batch_rules` use the same calculation/restriction schema but are
+   saved only inside the private plan. They never activate or save shared rules;
+   posting still requires approval of the exact proposed values.
    Inspect old/new values, source rows, exact rule snapshot, inheritance evidence,
    blocked reasons and unchanged values. A plan lasts 30 minutes and contains at
    most 100 product/attribute comparisons. Group compatible mappings in one call.
@@ -66,6 +145,8 @@ automatically confirms a learned business rule.
    before reconsidering them. Every decision revision invalidates prepared plans.
 8. Call `pricing_review_plan` without `line_ids` to prepare the currently selected
    lines, or prepare a checked subset of selected lines with explicit `line_ids`.
+   Choose `transport: "auto"` (default), `"bulk"` or `"patch"`. This selection is
+   part of the exact approval manifest and cannot change after approval.
    The server automatically fits the next batch to the comparison, estimated
    request and exact manifest limits. Read `batching` for requested, prepared and
    deferred counts and reasons. Deferred lines keep their decisions for a later
@@ -80,22 +161,41 @@ automatically confirms a learned business rule.
    final approval request. Resolve the stated reason; saved decisions remain.
 9. Invoke the separately allowlisted `pricing_review_apply` with the exact
    server-produced manifest, subject to trusted action-time approval. The server
-   rechecks all selected plans before any write, reserves each plan once, posts
-   each change and reads back its inherited effects. A failure stops remaining
-   changes. Reopen `pricing_review_get` or refresh workspace statuses to inspect
-   verified, skipped, executing or uncertain results. A `deferred` result leaves
-   untouched selections available for a new preparation and exact approval after
-   the server reaches its execution budget. Verified rows stay locked. Never blindly retry. A
+   validates selected plans against one fresh family snapshot, reserves the batch,
+   submits its inheritance owners, and validates results together. Read
+   `pricing_review_get` for saved status; use `pricing_review_refresh` (also the
+   workspace's Refresh statuses button) to poll the saved job and refresh final
+   validation without sending product writes. Queued rows can resume through
+   the same exact approved manifest; submitted, verified and uncertain rows
+   are never reposted. See [batch execution](pricing-batches.md) for status and
+   recovery details. A
    single-plan workflow can still use `pricing_apply` with its returned `plan_id`,
    `digest` and complete `changes`, under the same approval and verification rules.
 10. Automatically save compact document terminology, brand/series/color/material meanings,
    family mapping clues and setup notes as scoped advisory definitions. Keep
    calculations and source-specific conditions in the reviewed rule set, and
    explicit owner instructions and enduring exclusions in protected workflow
-   guidance. Proposed rules and
-   dictionary observations never calculate executable updates or authorize writes.
+   guidance. Proposed shared rules and dictionary observations never authorize
+   writes. Private batch calculations still require exact approval of each update.
 
 ## Protected workflow guidance and learning
+
+For a review-before-learning task, pass `learning_mode: "proposal_only"` to
+`pricing_import`, `catalog_dictionary` and `pricing_rules_get`. The response's
+`learning` (or `pricing_learning`) contains `status: "proposal_only"`,
+`saved: 0`, and bounded `candidates` with definition, proposed status and source
+evidence. No advisory dictionary is updated. `catalog_dictionary` also suppresses
+its separate shared-schema observation side effect. Import and plan candidates
+are retained in private `learning_proposal` fields and are reviewable through
+the source snapshot and saved plan. Private draft storage still occurs.
+
+`pricing_plan.learning_mode` is optional: it inherits the import mode, and
+legacy imports default to `automatic`. New plans retain the resolved mode in
+their input. Review replanning carries it forward and keeps differently configured
+plans in separate groups. An explicit plan override affects only that plan.
+Existing callers keep automatic learning unless they select proposal-only mode.
+After reviewing candidates, use the existing revision-checked dictionary update
+workflow to save the approved subset; candidates never become executable rules.
 
 Three records have different responsibilities:
 
@@ -155,6 +255,33 @@ evicted automatically. Limits are 100 instructions and 32 exclusions, with a
 and scoped; do not store copied catalog snapshots or current prices as memory.
 
 ## Supplier and inheritance review
+
+Keep the main comparison at owner level, deduplicated by product ID and cost
+attribute. Descendant impact and preserved overrides remain safety evidence and
+can be inspected separately. Match the source row on supplier, series, thickness,
+full stock size and units, applicable color class, quantity tier, currency and
+price basis. Neither the lowest price nor thickness alone establishes a match.
+Same-thickness color sharing is qualified by that complete scope and by protected
+exceptions. A per-sheet amount at a skid tier stays a per-sheet amount; the
+quantity break is not a multiplier. Item-basis dimension bindings validate the
+complete raw sheet without multiplying the already-complete cost by area.
+
+The review's separate `coverage` ledger records `missing_source`,
+`protected_custom`, `unused_alternative` and `unresolved_mapping` evidence.
+Pass it to `pricing_review_create` with saved plan IDs, or use `plan_ids: []`
+for a coverage-only review. Entries require `kind`, `label` and `reason`;
+optional fields identify the owner/attribute, retained current value and source
+reference/hash. They have no proposed amount or execution decision. Coverage
+counts remain distinct from price-line totals and cannot enter an approval
+manifest. Ledger evidence is immutable; create a corrected review if it changes.
+An absent source price is an exception to report while retaining existing cost,
+never an implicit zero, clear, interpolation, or discontinuation.
+
+Optional normalized source headings `tier`, `source_width`, `source_length`,
+`source_dimension_unit` and `alternative_reason` make the selected tier, size
+and unused-size explanation visible in review. Keep the original printed fields
+alongside them. These are display conventions, not executable restrictions;
+reviewed rule conditions and dimension bindings enforce the actual match.
 
 Discover the catalog's actual attribute labels, options and family configuration;
 the labels below are workflow examples, not organization-specific defaults.
@@ -280,6 +407,12 @@ on a compatible 0.9.0-or-later implementation. A rollback to older code requires
 disabling pricing writes and reviewing storage/guard compatibility first; preserving
 the files alone does not make an older writer enforce the new policy.
 
+Version 0.10.0 adds private batch calculations, durable bulk jobs and continuations.
+Keep pricing writers on 0.10.0 or later while these records are active. Older
+writers cannot interpret their reservations safely. Disable pricing writes before
+rolling back and reconcile pending jobs with a compatible reader; never restore
+an old record to replay a consumed plan.
+
 For cloud hosting, set `PLYTIX_PRICING_GCS_BUCKET` to an existing approved private
 Google Cloud Storage bucket. That setting takes precedence over the local directory
 and fails closed on errors; it never silently falls back to ephemeral files.
@@ -289,7 +422,8 @@ Reads pin the object
 generation, and updates use `ifGenerationMatch` compare-and-swap. Reservations
 therefore remain one-shot across concurrent instances and restarts. Conflicts are
 retried at most five times by rereading and revalidating the state; product
-mutations themselves are never retried. All objects are limited to 8 MiB.
+ambiguous mutations are never retried. The batch executor may retry a rejected
+HTTP 429 after its Retry-After interval. All objects are limited to 8 MiB.
 Current rules and prior rule revisions are saved atomically together in `rules.json`;
 extra immutable `rules-revision-N.json` copies are for convenient inspection.
 
@@ -358,22 +492,20 @@ attributes. Import matching combines SKU filters, checks exact identifiers and
 accounts for pagination rather than assuming a first-page match is unique.
 [Plytix search reference](https://docs.plytix.com/reference/v1-v2/products-v2-beta/search-products/)
 
-Preparation groups compatible rows so rules, source documents and repeated live
-reads can be reused within the invocation. Product values are not cached across
-operations. Final guards and readback still reach Plytix. The documented update
-route patches one product at a time; the workflow keeps writes sequential and
-verifies each owner and its inherited effects before continuing.
-[Plytix update reference](https://docs.plytix.com/reference/v1-v2/products-v2-beta/update-product/)
+Preparation and execution use bounded, paginated family snapshots. Product values
+are not cached across operations. The reviewed batch executor prefers one bulk
+job, with sequential per-owner PATCH as a fallback. It validates owners and
+descendants together after submission, avoiding per-owner GET/readback loops.
+See [contracts, grouping and recovery](pricing-batches.md).
 
 Review preparation returns `batching` with `requested`, `prepared`,
 `deferred_count`, `deferred_line_ids`, `reasons`, `max_changes`,
 `estimated_api_requests` and `max_estimated_api_requests`. Its current execution
 estimate envelope is 2,048 API requests, below the operation's 4,096-request hard
-ceiling. It includes the full preflight, fresh plan rebuild, final guard, write
-and readback, allowing compatible selections to fill the comparison and manifest
-limits while accounting for inherited effects. The estimate is planning
+ceiling. It conservatively allows for preflight, metadata, writes and final
+validation; compatible selections share the actual family reads. The estimate is planning
 information, not a guarantee that every batch finishes before its time budget.
-Untouched rows can be cleanly deferred for a new prepared batch. Plytix limits
+Unsent rows can resume under their original exact manifest. Plytix limits
 vary by account and apply over both 10-second and hourly intervals; a larger batch
 does not increase that quota. [Plytix rate limits](https://docs.plytix.com/reference/v1-v2/rate-limits/)
 
@@ -393,11 +525,13 @@ does not increase that quota. [Plytix rate limits](https://docs.plytix.com/refer
   Incomplete/paged listings, non-leaf descendants or unknown/off inheritance block
   the plan. There is no guessed pagination or equality-only inheritance inference.
   The system never changes families or creates an inherited parent-price override.
-- Storage uses exclusive locks and atomic replacements on one volume. A crashed
-  plan remains consumed/executing and needs inspection; stale locks are not stolen.
-- Preflight and per-change rechecks reduce races but Plytix does not provide an
+- Storage uses exclusive locks/atomic replacements locally and generation CAS in
+  GCS. Batch leases prevent concurrent senders. An interrupted sending checkpoint
+  remains uncertain; lease recovery does not authorize another write.
+- Fresh batch preflight reduces races but Plytix does not provide an
   atomic compare-and-set through this workflow. External edits can race a write.
-  There is no transaction, automatic rollback, or automatic mutation retry.
+  There is no transaction or automatic rollback. Only a definite HTTP 429 can
+  trigger a delayed write retry; timeouts and ambiguous server failures cannot.
 - `sending_or_unknown` means a request might have been accepted. Inspect current
   data and saved audit before generating a replacement plan. A successful PATCH
   alone is insufficient; only matching readback records `verified`.

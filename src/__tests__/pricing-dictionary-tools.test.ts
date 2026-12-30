@@ -51,9 +51,9 @@ it('advertises advisory drafts without write permission while preserving API mut
   const names = (await session.client.listTools()).tools.map(item => item.name);
   expect(names).toContain('pricing_dictionary_update'); expect(names).toContain('pricing_dictionary_get');
   expect(names).not.toContain('products_update'); expect(names).not.toContain('pricing_rules_save');
-  expect((await session.call('pricing_dictionary_update', { expected_revision: 0, entries: [{ value: definition, status: 'proposed' }] })).isError).toBe(true);
+  expect((await session.call('pricing_dictionary_update', { review: { sources: [{ kind: 'user', reference: 'Fixture request' }], reason: 'Fixture update' }, expected_revision: 0, entries: [{ value: definition, status: 'proposed' }] })).isError).toBe(true);
   expect(fetch).not.toHaveBeenCalled();
-  const saved = await session.call('pricing_dictionary_update', { expected_revision: 0, entries: [proposal] });
+  const saved = await session.call('pricing_dictionary_update', { review: { sources: [{ kind: 'user', reference: 'Fixture request' }], reason: 'Fixture update' }, expected_revision: 0, entries: [proposal] });
   expect(saved.isError).not.toBe(true); expect(saved.structuredContent.data.revision).toBe(1);
   const read = await session.call('pricing_dictionary_get', { scope: { supplier: 'Fixture supplier' } });
   expect(read.structuredContent.data.entries[0]).toMatchObject({ status: 'proposed', evidence: [evidence], live_validation_required: true });
@@ -66,14 +66,14 @@ it('advertises advisory drafts without write permission while preserving API mut
 
 it('isolates private dictionaries by credentials and reauthenticates before every access', async () => {
   const fetch = authenticate(), alice = await connect(), bob = await connect('fixture-password-b');
-  await alice.call('pricing_dictionary_update', { expected_revision: 0, entries: [proposal] });
+  await alice.call('pricing_dictionary_update', { review: { sources: [{ kind: 'user', reference: 'Fixture request' }], reason: 'Fixture update' }, expected_revision: 0, entries: [proposal] });
   expect((await bob.call('pricing_dictionary_get')).structuredContent.data.total).toBe(0);
   expect(alice.path).not.toBe(bob.path);
   expect((await alice.call('pricing_dictionary_get')).structuredContent.data.total).toBe(1);
   const before = await readFile(join(alice.path, 'dictionary.json'), 'utf8');
   fetch.mockResolvedValue(new Response('private-upstream-failure', { status: 401 }));
   const deniedRead = await alice.call('pricing_dictionary_get');
-  const deniedWrite = await alice.call('pricing_dictionary_update', { expected_revision: 1, entries: [proposal] });
+  const deniedWrite = await alice.call('pricing_dictionary_update', { review: { sources: [{ kind: 'user', reference: 'Fixture request' }], reason: 'Fixture update' }, expected_revision: 1, entries: [proposal] });
   expect(deniedRead.isError).toBe(true); expect(deniedWrite.isError).toBe(true);
   expect(JSON.stringify(deniedRead)).not.toContain('private-upstream-failure');
   expect(await readFile(join(alice.path, 'dictionary.json'), 'utf8')).toBe(before);
@@ -82,10 +82,10 @@ it('isolates private dictionaries by credentials and reauthenticates before ever
 
 it('rejects stale revisions and cannot confirm executable rules through dictionary definitions', async () => {
   authenticate(); const session = await connect();
-  await session.call('pricing_dictionary_update', { expected_revision: 0, entries: [proposal] });
-  const stale = await session.call('pricing_dictionary_update', { expected_revision: 0, entries: [proposal] });
+  await session.call('pricing_dictionary_update', { review: { sources: [{ kind: 'user', reference: 'Fixture request' }], reason: 'Fixture update' }, expected_revision: 0, entries: [proposal] });
+  const stale = await session.call('pricing_dictionary_update', { review: { sources: [{ kind: 'user', reference: 'Fixture request' }], reason: 'Fixture update' }, expected_revision: 0, entries: [proposal] });
   expect(stale.isError).toBe(true); expect(JSON.stringify(stale)).toContain('changed');
-  expect((await session.call('pricing_dictionary_update', { expected_revision: 1, entries: [{ ...proposal, status: 'reviewed_rule' }] })).isError).toBe(true);
+  expect((await session.call('pricing_dictionary_update', { review: { sources: [{ kind: 'user', reference: 'Fixture request' }], reason: 'Fixture update' }, expected_revision: 1, entries: [{ ...proposal, status: 'reviewed_rule' }] })).isError).toBe(true);
   expect((await session.call('pricing_dictionary_get')).structuredContent.data.revision).toBe(1);
   await expect(readFile(join(session.path, 'rules.json'))).rejects.toMatchObject({ code: 'ENOENT' });
 });
@@ -119,6 +119,68 @@ it('keeps fresh live evidence visible when advisory storage fails', async () => 
   expect(result.structuredContent.metadata.warnings.join(' ')).toContain('could not be saved');
 });
 
+it('returns proposal-only schema candidates without touching the pricing dictionary', async () => {
+  authenticate(); const session = await connect();
+  vi.spyOn(session.api, 'searchAttributes').mockResolvedValue({ data: [schema] });
+  const result = await session.call('catalog_dictionary', { query: 'color', learning_mode: 'proposal_only' });
+  expect(result.isError).not.toBe(true);
+  expect(result.structuredContent.data.live_schema.attributes).toEqual([schema]);
+  expect(result.structuredContent.data.pricing_learning).toMatchObject({ status: 'proposal_only', saved: 0,
+    candidates: [{ status: 'proposed', value: { kind: 'attribute_setup', term: 'color' }, evidence: { source: 'plytix' } }] });
+  expect(JSON.stringify(result.structuredContent.data.pricing_learning)).not.toContain('option-not-for-memory');
+  expect((await session.call('pricing_dictionary_get')).structuredContent.data.revision).toBe(0);
+  await expect(readFile(join(session.path, 'dictionary.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('preserves proposal-only mode and candidates through saved imports, plans and review replanning', async () => {
+  authenticate(); const session = await connect();
+  const rule = ruleSchema.parse({ id: 'cost_rule', name: 'Cost rule', status: 'confirmed', evidence: 'Reviewed fixture list',
+    family_ids: ['family'], target_attribute: 'cost', source_column: 'Price', currency: 'USD', currency_column: 'Currency',
+    unit: 'each', unit_column: 'Unit', operations: [], maximum: '1000', max_change_percent: 50 });
+  const product = { id: 'owner-id', sku: 'OWNER-SKU', product_family_id: 'family', product_type: 'STANDALONE' as const,
+    num_variations: 0, attributes: { cost: 10 } };
+  vi.spyOn(session.api, 'searchProducts').mockResolvedValue({ data: [product] });
+  vi.spyOn(session.api, 'getProduct').mockResolvedValue({ data: [product] });
+  vi.spyOn(session.api, 'getFamily').mockResolvedValue({ data: [{ id: 'family', name: 'Sheet family' }] });
+  vi.spyOn(session.api, 'getFamilyAllAttributes').mockResolvedValue({ data: [{ id: 'attr-cost', name: 'Cost', label: 'cost', attribute_level: 'parent_level' }] });
+  vi.spyOn(session.api, 'getAttributeById').mockResolvedValue({ id: 'attr-cost', name: 'Cost', label: 'cost', type_class: 'DecimalAttribute' });
+  const imported = (await session.call('pricing_import', { source_name: 'Fixture list', source_sha256: 'b'.repeat(64),
+    learning_mode: 'proposal_only', sku_column: 'SKU', rows: [{ source_ref: 'page 1', values: { SKU: product.sku, Price: '12', Currency: 'USD', Unit: 'each' } }] })).structuredContent.data;
+  expect(imported.learning).toMatchObject({ status: 'proposal_only', saved: 0 });
+  expect(imported.learning.candidates.length).toBeGreaterThan(0);
+  const source = JSON.parse(await readFile(join(session.path, `${imported.import_id}.json`), 'utf8'));
+  expect(source.learning_mode).toBe('proposal_only'); expect(source.learning_proposal).toEqual(imported.learning);
+  const planned = (await session.call('pricing_plan', { import_id: imported.import_id, batch_rules: [rule],
+    mappings: [{ row_index: 0, product_id: product.id, family_id: 'family' }] })).structuredContent.data;
+  expect(planned.blocked).toEqual([]); expect(planned.input.learning_mode).toBe('proposal_only');
+  expect(planned.learning).toMatchObject({ status: 'proposal_only', saved: 0 });
+  expect(planned.learning.candidates.some((item: any) => item.value.kind === 'product_setup')).toBe(true);
+  const saved = (await session.call('pricing_plan_get', { plan_id: planned.plan_id })).structuredContent.data;
+  expect(saved.learning_proposal).toEqual(planned.learning);
+  const created = (await session.call('pricing_review_create', { plan_ids: [planned.plan_id] })).structuredContent.data;
+  const review = created.review ?? created;
+  const prepared = await session.call('pricing_review_plan', { review_id: review.review_id, expected_revision: review.revision, line_ids: [review.lines[0].line_id] });
+  expect(prepared.isError, JSON.stringify(prepared)).not.toBe(true);
+  expect(JSON.stringify(prepared.structuredContent.data.learning)).toContain('proposal_only');
+  expect((await session.call('pricing_dictionary_get')).structuredContent.data.revision).toBe(0);
+  await expect(readFile(join(session.path, 'dictionary.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('can inspect saved rules in proposal-only mode without indexing them into memory', async () => {
+  authenticate(); const session = await connect();
+  const rule = ruleSchema.parse({ id: 'cost_rule', name: 'Cost rule', status: 'confirmed', evidence: 'Reviewed fixture list',
+    family_ids: ['family'], target_attribute: 'cost', source_column: 'Price', currency: 'USD', currency_column: 'Currency',
+    unit: 'each', unit_column: 'Unit', operations: [], maximum: '1000', max_change_percent: 50 });
+  await mkdir(session.path, { recursive: true });
+  await writeFile(join(session.path, 'rules.json'), JSON.stringify({ revision: 1, updated_at: new Date().toISOString(), rules: [rule], history: [] }));
+  const result = await session.call('pricing_rules_get', { learning_mode: 'proposal_only' });
+  expect(result.isError).not.toBe(true);
+  expect(result.structuredContent.data.learning).toMatchObject({ status: 'proposal_only', saved: 0 });
+  expect(result.structuredContent.data.learning.candidates[0].evidence).toMatchObject({ source: 'pricing_rule', rules_revision: 1 });
+  expect((await session.call('pricing_dictionary_get')).structuredContent.data.revision).toBe(0);
+  await expect(readFile(join(session.path, 'dictionary.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
 it('indexes saved rules, imports and validated plans without changing full rule records', async () => {
   const fetch = authenticate(), session = await connect('fixture-password-a', new Set(['pricing_rules_save']));
   const rule = ruleSchema.parse({ id: 'cost_rule', name: 'Cost rule', status: 'confirmed', evidence: 'Reviewed fixture list',
@@ -132,7 +194,7 @@ it('indexes saved rules, imports and validated plans without changing full rule 
   vi.spyOn(session.api, 'getFamily').mockResolvedValue({ data: [{ id: 'family', name: 'Sheet family' }] });
   vi.spyOn(session.api, 'getFamilyAllAttributes').mockResolvedValue({ data: [{ id: 'attr-cost', name: 'Cost', label: 'cost', attribute_level: 'parent_level' }] });
   vi.spyOn(session.api, 'getAttributeById').mockResolvedValue({ id: 'attr-cost', name: 'Cost', label: 'cost', type_class: 'DecimalAttribute' });
-  const saved = await session.call('pricing_rules_save', { expected_revision: 0, rules: [rule] });
+  const saved = await session.call('pricing_rules_save', { review: { sources: [{ kind: 'user', reference: 'Fixture request' }], reason: 'Fixture update' }, expected_revision: 0, rules: [rule] });
   expect(saved.isError).not.toBe(true); expect(saved.structuredContent.data.learning.status).toBe('stored');
   const before = await readFile(join(session.path, 'rules.json'), 'utf8');
   expect(JSON.parse(before).rules).toEqual([rule]);

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { DEFAULT_TOOLS, READ_TOOLS } from '../dist/policy.js';
+import manifest from '../package.json' with { type: 'json' };
 
 const image = process.argv[2] ?? 'plytix-mcp:local';
 const name = `plytix-mcp-fixture-${process.pid}`;
@@ -31,6 +32,7 @@ try {
   await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`), { requestInit: { headers: {
     'X-MCP-Token': fixtureToken, 'X-Plytix-API-Key': 'fixture', 'X-Plytix-API-Password': 'fixture',
   } } }));
+  assert.equal(client.getServerVersion()?.version, manifest.version, 'Image must serve the checked-out version');
   const tools = (await client.listTools()).tools;
   assert.deepEqual(new Set(tools.map(tool => tool.name)), DEFAULT_TOOLS);
   assert.ok(tools.every(tool => tool.annotations?.readOnlyHint === READ_TOOLS.has(tool.name)));

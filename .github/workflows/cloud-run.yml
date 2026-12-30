@@ -1,5 +1,4 @@
-# Approved publish-only setup. Automatic updates remain disabled until the
-# initial private service and ongoing image updates receive final approval.
+# Publish only. Deployments require separate operator approval and execution.
 # Repository variables contain metadata, never application/Plytix credentials.
 name: Cloud Run stable release
 on:
@@ -22,11 +21,22 @@ jobs:
         node: [22, 24]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ matrix.node }}
       - run: npm ci --ignore-scripts
+      - run: node --test scripts/change-record.test.mjs scripts/release-version.test.mjs scripts/release-source.test.mjs
+      - name: Exercise the manual deployment safeguards with fixtures
+        shell: pwsh
+        run: ./scripts/deploy-release.test.ps1
+      - run: npm run version:check
+      - run: node scripts/check-change-record.mjs --ci
       - run: npm run test:all
+      - run: npm run plugin:build
+      - run: npm run plugin:check
+      - run: npm run plugin:test
       - run: npm audit --omit=dev --audit-level=high
 
   publish:
@@ -41,7 +51,6 @@ jobs:
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       GCP_REGION: ${{ vars.GCP_REGION }}
       MCP_IMAGE_REPOSITORY: ${{ vars.MCP_IMAGE_REPOSITORY }}
-      MCP_SERVICE: ${{ vars.MCP_SERVICE }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -51,9 +60,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          node scripts/check-release-source.mjs --publish
           npm ci --ignore-scripts
           npm run build
-          docker build --tag plytix-mcp:ci .
+          version="$(node -p 'require("./package.json").version')"
+          docker build --tag plytix-mcp:ci \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=${version}" .
           node scripts/container-smoke.mjs plytix-mcp:ci
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
@@ -76,13 +89,4 @@ jobs:
           [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]
           image_digest="${image%:*}@${digest}"
           echo "image_digest=${image_digest}" >> "${GITHUB_OUTPUT}"
-          echo "Published ${image_digest}" >> "${GITHUB_STEP_SUMMARY}"
-      - name: Update only the image of the approved existing service
-        if: ${{ vars.MCP_AUTO_DEPLOY_ENABLED == 'true' }}
-        shell: bash
-        env:
-          IMAGE_DIGEST: ${{ steps.image.outputs.image_digest }}
-        run: |
-          set -euo pipefail
-          : "${MCP_SERVICE:?}" "${IMAGE_DIGEST:?}"
-          gcloud run services update "${MCP_SERVICE}" --project="${GCP_PROJECT_ID}" --region="${GCP_REGION}" --image="${IMAGE_DIGEST}" --quiet
+          echo "Published ${GITHUB_SHA} at ${digest}. No deployment performed." | tee -a "${GITHUB_STEP_SUMMARY}"

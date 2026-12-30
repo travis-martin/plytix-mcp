@@ -1,4 +1,4 @@
-# Plytix Catalog plugin
+# Plytix Studio plugin
 
 The plugin packages the same TypeScript stdio server used by the HTTP deployment.
 Its four skills cover catalog exploration, quality audits, inheritance, and reviewed
@@ -43,8 +43,8 @@ portable package. Its private `mcp.json` references the existing `.env` by absol
 path, uses `.local/pricing` for durable local records, and explicitly exposes only
 `pricing_rules_save`, `pricing_apply` and `pricing_review_apply` as approved writes. It never copies or
 prints credentials, edits the existing direct MCP connection, or installs itself.
-Each write still requires the complete trusted host approval form. The portable
-archive keeps its default product-write-disabled configuration.
+The default private preparation uses the additional trusted host approval form.
+The portable archive keeps its default product-write-disabled configuration.
 
 For an explicitly authorized private operator installation, pass
 `node scripts/plugin-prepare-local.mjs --host-writes --all-write-tools` to use native
@@ -53,6 +53,19 @@ to retain just the three pricing writes. Omit `--host-writes` to retain the
 additional server form. Neither flag changes the portable package defaults.
 Host mode relies on the client's permission policy; use `writes` to prompt for
 writes while allowing read-only tools, or `prompt` to ask for every tool.
+
+When the remote connection is primary, prepare a clearly labeled local fallback:
+
+```powershell
+node scripts/plugin-prepare-local.mjs --host-writes --all-write-tools --local-backup
+```
+
+`--local-backup` labels only the private prepared package **Plytix Studio (Local
+Backup)** and adds `+local-backup.1` to its source version for host cache refresh.
+The plugin name `plytix-catalog`, marketplace identity, portable package and server
+behavior remain unchanged. Omit the flag and prepare again to restore the portable
+display name/version, then use the supported host reload/reinstall flow. The label
+does not select a connection automatically or synchronize local and remote data.
 
 Install that prepared private source with the supported local CLI:
 
@@ -66,6 +79,11 @@ edit the installed cache. See the [official marketplace format](https://develope
 
 ## Remote connection and parity
 
+For releases, use the [main branch and tag checks](continuous-deployment.md).
+Verify the installed remote profile against the source and live server before
+closing the release. Preserve the selected authentication helper and existing
+connection settings when changing the package version.
+
 The HTTP service shares `src/server.ts` and the same registered tools, rules and
 write policy. Build and deploy it using the existing reviewed repository process.
 The local package cannot start a process for a web/mobile user. A remote package
@@ -74,11 +92,56 @@ do not substitute a dashboard URL or include credentials in an archive.
 
 The HTTP service requires independent service authentication and Plytix credentials
 on each request. Its default stateless mode has no interactive write approval.
-Opt-in `MCP_APPROVAL_SESSIONS=true` supplies credential-bound sessions with exact
-form elicitation for a trusted compatible host. Real host authentication/approval
-compatibility still needs verification; SDK fixture roundtrips alone do not prove
-it. Keep deployment, credentials, permissions and publishing under their existing
-approval requirements. See the repository's `docs/remote-pricing.md`.
+Opt-in `MCP_APPROVAL_SESSIONS=true` supplies credential-bound sessions. The default
+form mode requires exact form elicitation from a trusted compatible host;
+`MCP_WRITE_APPROVAL_MODE=host` uses that client's normal tool permissions without
+the duplicate form. Verify authentication and the configured approval behavior in
+the actual host; fixture roundtrips alone do not prove compatibility. Keep
+deployment, credentials, permissions and publishing under their existing approval
+requirements. See the repository's `docs/remote-pricing.md`.
+
+### Private remote Codex profile
+
+After building the portable package, prepare a desktop profile for an already
+verified private Cloud Run connection:
+
+```powershell
+node scripts/plugin-prepare-remote.mjs --connection-file "C:/absolute/private/connection.json"
+```
+
+The ignored input JSON contains `url` and `env_file`, plus either `account` and
+`gcloud` for developer authentication or `machine_config` for an approved
+[Windows TPM identity](machine-authentication.md). The modes are mutually exclusive.
+Optional fields are `startup_timeout_sec` and `tool_timeout_sec`. Use the existing
+HTTPS MCP URL and absolute paths. Do not put tokens, headers, credentials,
+or arbitrary helper commands in this metadata. The script rejects those fields
+and unsafe command characters. It checks file existence without reading the
+credential file and reconstructs the repository's existing header helper command.
+
+Machine mode also accepts `helper_path`, the absolute path to a verified standalone
+helper artifact. Use the content-addressed build described in
+[machine authentication](machine-authentication.md) for production so Git branch
+changes cannot replace the active helper. This field is rejected in developer mode
+and accepts a file path, never an arbitrary command.
+
+The result is a versioned source under
+`.local/plugin-marketplace/profiles/remote/`, retaining the plugin identity,
+presentation assets, and four skills. It uses Codex's native
+`.codex-plugin/plugin.json` and `.mcp.json` format because dynamic
+`http_headers_helper` authentication is not accepted by the portable HTTP schema.
+The public portable artifact remains unchanged. Preparation neither installs the
+profile nor overwrites the local fallback, host configuration, server permissions,
+or pricing data.
+
+Select the returned `source_path` in the existing private marketplace and use the
+supported Codex install/refresh flow. Verify native discovery and a harmless
+remote call before disabling a duplicate standalone MCP entry; retain that entry
+and the prior local profile for rollback. A private remote desktop profile depends
+on this PC's original credential file and Node. Machine mode also requires this
+Windows profile's TPM certificate; developer mode requires its gcloud sign-in.
+It is not a credential-free portable web/mobile connection. If Google requests
+reauthentication in developer mode, refresh only the configured existing account with
+`gcloud auth login <configured-account> --no-activate`, then reconnect.
 
 ## Pricing workflow
 
@@ -90,9 +153,13 @@ rules and current inheritance/value evidence. Review exact old/new values and
 calculation traces before execution. Read back applied changes and distinguish
 verified from uncertain outcomes. See `skills/update-prices/SKILL.md` in the package.
 
-Rules and run records are private files under configured `PLYTIX_PRICING_DIR`,
-scoped to the credential fingerprint. Remote instances can use the explicit
-`PLYTIX_PRICING_GCS_BUCKET` durable JSON object adapter with generation checks;
-separate local copies are not automatically synchronized. Learned associations
-and exceptions require review and explicit scope before future reuse. The package
-ships workflow guidance, never organization-specific rules or data.
+Pricing records use persistent `PLYTIX_PRICING_DIR` files or the explicit
+`PLYTIX_PRICING_GCS_BUCKET` object adapter with generation checks. Without workspace
+bindings, all records are credential-private. Explicit
+`PLYTIX_PRICING_SCOPE_BINDINGS` can share workflow guidance, rules and dictionary
+definitions among bound credentials using the same backend; imports, plans,
+reviews and execution audits remain credential-private. Local file copies and
+remote cloud objects do not synchronize automatically, even with the same
+workspace binding. Before switching backends, review and transfer the latest
+guidance and required records rather than relying on an older local copy. The
+portable package ships workflow skills, never organization-specific rules or data.

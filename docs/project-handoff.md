@@ -1,5 +1,8 @@
 # Plytix MCP project handoff
 
+This is a historical snapshot. See [the release procedure](continuous-deployment.md)
+for current branch, tag and publication requirements.
+
 Verified 2026-10-15 UTC. This public handoff describes implementation decisions
 and validation. Exact operator identities, project/billing identifiers, conversation
 references, IAM inventory and pending action commands are retained only in

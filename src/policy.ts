@@ -1,7 +1,7 @@
 export const WRITE_TOOLS = new Set([
   'pricing_apply', 'pricing_rules_save', 'pricing_review_apply', 'pricing_guidance_save',
   'products_create', 'products_update', 'products_assign_family',
-  'products_set_attribute', 'products_clear_attribute',
+  'products_set_attribute', 'products_clear_attribute', 'attributes_update_options',
   'families_create', 'families_link_attribute', 'families_unlink_attribute',
   'assets_update', 'assets_link', 'assets_unlink', 'categories_link', 'categories_unlink',
   'variants_create', 'variants_link', 'variants_unlink', 'variants_resync',
@@ -9,9 +9,10 @@ export const WRITE_TOOLS = new Set([
 ]);
 
 export const READ_TOOLS = new Set([
+  'pricing_history_get',
   'catalog_workspace',
   'approval_capabilities', 'approval_check',
-  'pricing_rules_get', 'pricing_plan_get', 'pricing_review_get', 'pricing_dictionary_get', 'pricing_guidance_get',
+  'pricing_rules_get', 'pricing_plan_get', 'pricing_review_get', 'pricing_review_refresh', 'pricing_dictionary_get', 'pricing_guidance_get', 'pricing_audit',
   'discovery_guide', 'catalog_dictionary', 'knowledge_status',
   'products_lookup', 'products_get', 'products_get_full', 'products_search', 'products_find',
   'families_list', 'families_get', 'families_list_attributes', 'families_list_all_attributes',
@@ -78,6 +79,7 @@ const WRITE_ROUTES: Record<string, { method: string; path: RegExp }> = {
   products_create: { method: 'POST', path: /^\/api\/v2\/products$/ },
   products_update: { method: 'PATCH', path: /^\/api\/v2\/products\/[^/]+$/ },
   products_set_attribute: { method: 'PATCH', path: /^\/api\/v2\/products\/[^/]+$/ },
+  attributes_update_options: { method: 'PATCH', path: /^\/api\/v1\/attributes\/product\/[^/]+$/ },
   products_clear_attribute: { method: 'PATCH', path: /^\/api\/v2\/products\/[^/]+$/ },
   products_assign_family: { method: 'POST', path: /^\/api\/v2\/products\/[^/]+\/family$/ },
   families_create: { method: 'POST', path: /^\/api\/v1\/product_families$/ },
@@ -98,6 +100,7 @@ const WRITE_ROUTES: Record<string, { method: string; path: RegExp }> = {
 };
 
 export function isWriteRequestForTool(toolName: string, endpoint: string, method: string): boolean {
+  if (toolName === 'pricing_review_apply' && method === 'POST' && endpoint === '/api/v1/bulk/products') return true;
   const route = Object.prototype.hasOwnProperty.call(WRITE_ROUTES, toolName) ? WRITE_ROUTES[toolName] : undefined;
   return route !== undefined && route.method === method && route.path.test(endpoint);
 }

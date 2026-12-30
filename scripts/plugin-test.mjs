@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { validatePlugin } from './plugin-check.mjs';
+import { assertWorkspaceVersion, checkReleaseVersion } from './check-release-version.mjs';
 import { DEFAULT_TOOLS, READ_TOOLS, LOCAL_DRAFT_TOOLS } from '../dist/policy.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,12 +17,14 @@ const temporary = await mkdtemp(join(tmpdir(), 'plytix-plugin-fixture-'));
 const root = join(temporary, 'plytix-catalog');
 const client = new Client({ name: 'packaged-plugin-fixture', version: '1' });
 try {
-  const version = JSON.parse(await readFile(join(source, 'plugin.json'), 'utf8')).version;
+  const version = checkReleaseVersion();
+  assert.equal(JSON.parse(await readFile(join(source, 'plugin.json'), 'utf8')).version, version, 'Rebuild the plugin for the current package');
   const archive = join(repo, 'build/plugin-artifacts', `plytix-catalog-${version}.tgz`);
   const entries = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split(/\r?\n/);
   assert(entries.every(name => name.startsWith('plytix-catalog/') && !name.split('/').includes('..') && !name.includes('\\')));
   execFileSync('tar', ['-xzf', archive, '-C', temporary], { stdio: 'pipe' });
   await validatePlugin(root);
+  assert.equal(JSON.parse(await readFile(join(root, 'plugin.json'), 'utf8')).version, version, 'Archive version must match the package');
   const manifestPath = join(root, 'mcp.json');
   const manifestText = await readFile(manifestPath, 'utf8');
   const invalidManifest = JSON.parse(manifestText);
@@ -46,6 +49,7 @@ try {
     cwd: root, env: environment, stderr: 'pipe',
   });
   await client.connect(transport);
+  assert.equal(client.getServerVersion()?.version, version, 'Server handshake version must match the packaged release');
   const tools = (await client.listTools()).tools;
   assert.deepEqual(new Set(tools.map(tool => tool.name)), DEFAULT_TOOLS);
   assert(tools.every(tool => tool.annotations?.readOnlyHint === READ_TOOLS.has(tool.name)));
@@ -57,6 +61,7 @@ try {
   assert(JSON.stringify(resource).includes('catalog_dictionary'));
   const workspace = await client.readResource({ uri: 'ui://plytix/workspace' });
   assert(workspace.contents[0].text.includes('<script>'));
+  assertWorkspaceVersion(workspace.contents[0].text, version);
   assert.equal(workspace.contents[0].mimeType, 'text/html;profile=mcp-app');
   console.log(JSON.stringify({ isolated_archive_startup: 'passed', manifest_rejection: 'passed', default_tools: tools.length, workspace_resource: 'passed', network: 'disabled', credentials: 'fixtures' }));
 } finally {

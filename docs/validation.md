@@ -1,5 +1,128 @@
 # Validation
 
+## Version 0.15.0 — November 18, 2026
+
+- Typecheck, build and all 544 fixture tests across 43 files passed. Coverage
+  includes retained-cost ledger entries, inherited-target conflicts, preserved
+  overrides, persisted identity validation and exact approval manifest isolation.
+- Proposal-only learning leaves both advisory stores unchanged, survives saved
+  imports and replanning, and returns bounded candidates. Existing automatic
+  behavior remains the default. Partitioned plans retain their own candidates.
+- All 92 fixture browser checks passed without runtime errors. Owner rows show
+  source tier and stock size with expandable inheritance evidence. Coverage-only
+  reviews remain visible and non-executable; mobile coverage notes remain readable.
+- Plugin validation and isolated archive startup passed with four skills, 52
+  default tools, fixture credentials and networking disabled.
+- Live business updates were separately authorized and executed on the existing
+  server, not used as tests of unreleased code. This record does not claim cloud
+  deployment or activation of the new plugin version.
+
+## Version 0.14.0 — November 18, 2026
+
+- Typecheck, build and all 530 fixture tests across 42 files passed. New cases
+  cover current-dimension item/length/area calculations, exact unit conversion,
+  mismatches, descendant dimensions, manual full-item edits and legacy rules.
+- Provenance checks cover source changes, review attribution, protected
+  exclusions, immutable histories, lifecycle/content consistency and bounded
+  retention. The 500-record path passes without increasing test timeouts.
+- Portable import/refresh tests cover checksum and revision binding, scope,
+  explicit status decisions, source/reason requirements, changed protections,
+  byte-bounded batches, no-overwrite outputs and CLI draft/prepare/preflight.
+- Plugin build/check and isolated archive startup passed: four skills, 52
+  default tools, fixture credentials and disabled network access.
+- All 78 fixture browser checks passed with no console errors, including review
+  source/reason/reviewer handoff and preservation of the host approval boundary.
+- Canonical organization guidance reconciliation was separately authorized and
+  read back. No product changes were used for validation. This validation record
+  does not claim cloud deployment or live execution of the new code.
+
+## Version 0.13.1 — November 18, 2026
+
+- Typecheck, build and all 475 fixture tests across 38 files passed. Portable
+  package validation and isolated startup passed with 11 files, four skills,
+  52 default tools and the workspace resource; fixture networking was disabled.
+- The remote loading failure was traced to Google Cloud explicitly requiring
+  reauthentication. Private helper configuration passed; the token command
+  failed before MCP initialization. After the existing account was refreshed,
+  a fresh client initialized the deployed v0.13.0 server, discovered 76 tools,
+  and read protected pricing guidance successfully.
+- Known reauthentication failures now produce a fixed actionable message.
+  Fixture checks ensure raw subprocess output, credentials and account values
+  are not exposed, and unrelated errors retain the generic message.
+- The plugin is named **Plytix Studio** and uses the unchanged 256-pixel PNG
+  embedded in the user-supplied ICO as its logo and composer icon. Package
+  validation checks referenced image containment, format, size and dimensions.
+- A private native Codex profile reuses the existing remote endpoint and header
+  helper. Native `plugin/read` verified installation, enablement, resolved icons,
+  four skills and the MCP server. The installed profile independently passed
+  remote discovery, host-mode/24-write-tool checks and GCS guidance readback.
+- The duplicate standalone entry was disabled and retained for rollback. Prior
+  local packages, connection settings and pricing data were preserved. The
+  cloud service was not redeployed; client package v0.13.1 connects to deployed
+  server v0.13.0. No product writes were used for verification.
+
+## Version 0.12.0 — November 5, 2026
+
+- Typecheck, build, all 448 fixture tests across 36 files, portable package
+  validation, and isolated package startup passed.
+- Added tests for exact addition declarations, omitted/mismatched/duplicate
+  declarations, initialization of an empty definition, and in-use removal
+  protection when additions are included. Complete option approval snapshots
+  retain every field within a bounded 64,000-character limit.
+- Five owner-authorized attribute-option updates succeeded through local MCP
+  stdio with independent saved-state checks inside each tool call. The updates
+  included explicit additions, zero-usage removals, and manual order. Detailed
+  private definitions and product evidence remain outside this repository.
+- No cloud deployment, credential changes, or persistent permission changes were
+  performed. Omitting add_options preserves the existing cleanup-only behavior.
+
+
+## Version 0.11.0 — November 5, 2026
+
+- Typecheck and build passed; all 440 fixture tests across 36 files passed.
+- Added coverage for exact option preservation, zero-usage removal guards, stale
+  definitions, uncached rechecks, declined approvals, route isolation, uncertain
+  writes, no-op behavior, and the shared HTTP handler.
+- The portable plugin built and passed manifest validation and isolated startup
+  with fixture credentials and networking disabled (52 default read/draft tools).
+- One owner-authorized option cleanup executed successfully through local stdio
+  with only `attributes_update_options` enabled for that process. The tool and an
+  independent subsequent read confirmed the exact saved order and manual sorting.
+  The original definition and detailed catalog audit remain outside this repository.
+- The existing cloud deployment, persistent connection settings, and credential
+  configuration were not changed. This does not claim remote deployment.
+
+
+## Version 0.10.0 — November 3, 2026 (prepared; not deployed)
+
+- Typecheck, build and all 418 fixture tests across 35 files pass. Coverage includes
+  exact approval manifests, API-layer write restrictions, private one-run rules,
+  combined-attribute PATCH payloads, material/MPN grouping, inherited overrides,
+  partial bulk failures, delayed counters/error details, real HTTP 429 handling,
+  ambiguous writes, queued continuations and final preserved-field validation.
+- The 38-owner fixture covers 295 records including four excluded owners. It uses
+  one bulk submission, three preflight product searches and three final searches,
+  with zero per-owner detail GETs or child writes. This is a request-count fixture,
+  not a live throughput measurement. Schema, authentication, storage and job polls
+  are additional operations.
+- The Chrome fixture passes 67 checks at 1440×1100 and 390×844. Individual/batch
+  selection, modification, instructions and rejection remain available. Transport
+  choice is included in exact approval, all seven execution filters retain totals,
+  pending batches lock edits, and continuations request approval without calling a
+  product-write tool. Batch-wide exceptions are visible alongside line statuses.
+  Screenshots were inspected; the only console error was the fixture's missing favicon.
+- Portable archive validation and isolated startup pass: version 0.10.0, 10 files,
+  four skills, 52 default read/draft tools and the workspace resource. Network is
+  disabled and credentials are fixtures. There are still 24 separately enabled
+  writes, for 76 standard tools with all those writes enabled.
+- No deployment, live product mutation, new credential, grant or allowlist change
+  was performed for this release. Bulk acceptance and container/override behavior
+  on the target account require a future approved update. Existing completed
+  product updates must not be replayed as a test. See [batch behavior and recovery](pricing-batches.md).
+- Active batch records require a compatible 0.10.0 writer. Disable pricing writes
+  before rollback; retain the job IDs, reservations and audit rather than restoring
+  earlier drafts.
+
 ## Version 0.9.0 — November 3, 2026
 
 - Local typecheck/build and all 396 fixture tests across 34 files passed,
@@ -34,9 +157,15 @@ smoke testing and image publication. The immutable tested image digest is
 A fresh client against the prepared private local package verified v0.9.0,
 75 tools, 24 enabled writes, host mode, organization scope and saved guidance/
 dictionary reads using current credentials. It made no catalog mutations.
-The desktop plugin installer returned Windows access-denied errors activating
-the cache; the installed plugin registry still reported v0.8.0. Prepared-package
-verification does not establish activation in an existing desktop chat.
+The initial desktop plugin installer returned Windows access-denied errors
+activating the original cache path. During the subsequent connection cleanup,
+the supported installer successfully activated private package
+`0.9.0+local-backup.1`, displayed as **Plytix Catalog (Local Backup)**. Its runtime
+is the unchanged v0.9.0 server; a fresh client verified all 75 tools, host mode
+and saved local guidance/dictionary reads. The local plugin is installed but
+disabled while the remote connection is primary. The redundant read-only
+development connection was backed up and removed; source, data and versioned
+archives remain intact.
 
 After exact approval, remote revision `plytix-mcp-00005-vxd` was deployed with
 the tested image and serves 100% of traffic. Readback verified the approved

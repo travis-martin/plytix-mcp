@@ -1,5 +1,10 @@
 # Plytix MCP
 
+Production releases use a tested, tagged commit on `main`. GitHub Actions
+publishes the image only. Follow the [release checks](docs/continuous-deployment.md)
+for manual deployment and remote plugin verification. The optional
+[standalone REST client](docs/direct-api-fallback.md) uses separate credentials.
+
 ## Catalog plugin and reviewed pricing
 
 The plugin adds catalog exploration, product inspection, a dictionary view and
@@ -47,8 +52,25 @@ decisions and execution audits stay credential-private. Local and remote servers
 do not synchronize merely by running the same version. See
 [persistent pricing workspaces](docs/pricing-storage.md).
 
-Version 0.9.0 provides 51 default read/draft tools and 24 separately allowlisted
-write tools (75 total when all catalog/pricing writes are enabled). Default form
+For another AI platform, export the organization guidance as self-contained
+Markdown and JSON using the offline `plytix-pricing-export` command. It preserves
+scope, status, provenance and exclusions while explaining the limits of a copied
+snapshot. See [portable organization knowledge](docs/portable-knowledge.md).
+
+Version 0.14 adds per-record source/review history, reviewed import preparation
+and revision-linked export refreshes. Reusable full-item costing reads current
+dimensions; scoped exclusions remain enforced until a reviewed correction.
+See [knowledge maintenance and compatibility](docs/knowledge-maintenance.md).
+
+Version 0.16 adds a zero-persistence owner pricing audit, retained immutable
+knowledge/rule revisions and reviewed rollback preparation. Future source and
+Markdown commits use the same required change-record fields, enforced by a
+tracked hook and CI. See [change history and rollback](docs/change-history.md)
+and [contributing](CONTRIBUTING.md). Existing product-write approvals remain
+unchanged.
+
+Version 0.17.0 provides 54 default read/draft tools and 25 separately allowlisted
+write tools (79 total when all catalog/pricing writes are enabled). Default form
 mode requires the supported approval integration; private operator connections
 can opt into host mode to use the trusted client's normal write permissions.
 Optional shared-knowledge proposal tools have a separate allowlist.
@@ -59,6 +81,12 @@ variants and relationships. Complements existing synchronization systems.
 Node/TypeScript provides one shared implementation for stdio and stateless
 Streamable HTTP. Read tools are enabled by default. Mutation tools are hidden and
 the API client rejects writes until explicitly enabled.
+
+The optional `attributes_update_options` tool reorders exact existing options,
+adds only explicitly reviewed new values, and removes only values confirmed unused
+across the catalog. It requires a fresh
+definition snapshot, refuses in-use removals, and verifies the saved order. See
+[attribute option cleanup](docs/attribute-options.md).
 
 ## Local development
 
